@@ -136,10 +136,22 @@ const enviarEmail = async (mensaje) => {
     console.log(`[email] Redirigido: era para ${para}, se manda a ${destinoPuente} para reenvío manual.`);
     ({ para, asunto, html, texto } = marcarReenvio({ para, asunto, html, texto }, destinoPuente));
   }
+  // Resend sin dominio propio verificado solo entrega al dueño de la cuenta:
+  // si el remitente es de gmail/hotmail/etc. y hay SMTP, se va directo por
+  // SMTP. Y si Resend rechaza por cualquier motivo, se reintenta por SMTP —
+  // antes un rechazo de Resend dejaba sin correo de aprobación al repartidor
+  // aunque el SMTP de producción funcionara perfectamente.
+  const msg = { para, asunto, html, texto };
+  const resendSoloSandbox = hayResend() && remitenteParaResend() === REMITENTE_PRUEBAS;
   try {
-    return hayResend()
-      ? await enviarPorResend({ para, asunto, html, texto })
-      : await enviarPorSMTP({ para, asunto, html, texto });
+    if (!hayResend() || (resendSoloSandbox && haySMTP())) return await enviarPorSMTP(msg);
+    try {
+      return await enviarPorResend(msg);
+    } catch (eResend) {
+      if (!haySMTP()) throw eResend;
+      console.warn('[email] Resend falló, reintentando por SMTP.');
+      return await enviarPorSMTP(msg);
+    }
   } catch (e) {
     // El detalle del proveedor (Resend/SMTP) sirve para diagnosticar en logs;
     // al usuario final nunca se le muestra crudo.
