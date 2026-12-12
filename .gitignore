@@ -8,3 +8,6 @@ uploads/
 # Respaldos de datos reales — contienen PII (teléfonos, correos, direcciones).
 # Nunca se versionan.
 backup-*.json
+
+# Configuracion local de Claude Code (puede tener tokens)
+.claude/settings.local.json
